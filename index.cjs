@@ -150,9 +150,8 @@ const isDirRule = node => node.type === 'rule' && dirSelectorRegExp.test(node.se
 
 const reportedDecls = new WeakMap();
 
-function ruleFunc(method, opts, context) {
+function ruleFunc(method, opts) {
 	const propExceptions = [].concat(Object(opts).except || []);
-	const isAutofix = isContextAutofixing(context);
 	const dir = /^rtl$/i.test(Object(opts).direction) ? 'rtl' : 'ltr';
 
 	return (root, result) => {
@@ -165,18 +164,20 @@ function ruleFunc(method, opts, context) {
 			}
 		});
 
-		const reportUnexpectedProperty = (decl, logicalProperty) => stylelint.utils.report({
+		const reportUnexpectedProperty = (decl, logicalProperty, fix) => stylelint.utils.report({
 			message: messages.unexpectedProp(decl.prop, logicalProperty),
 			node: decl,
 			result,
-			ruleName
+			ruleName,
+			fix
 		});
 
-		const reportUnexpectedValue = (node, value) => stylelint.utils.report({
+		const reportUnexpectedValue = (node, value, fix) => stylelint.utils.report({
 			message: messages.unexpectedValue(node.prop, node.value, value),
 			node,
 			result,
-			ruleName
+			ruleName,
+			fix
 		});
 
 		if (isMethodValid && isMethodAlways(method)) {
@@ -195,32 +196,32 @@ function ruleFunc(method, opts, context) {
 
 						const firstInlineDecl = blockStartDecl;
 
-						if (isAutofix) {
-							const values = [ blockStartDecl.value, inlineStartDecl.value, blockEndDecl.value, inlineEndDecl.value ];
+						if (!isDeclReported(blockStartDecl) && !isDeclReported(inlineStartDecl) && !isDeclReported(blockEndDecl) && !isDeclReported(inlineEndDecl)) {
+							reportUnexpectedProperty(firstInlineDecl, prop, () => {
+								const values = [ blockStartDecl.value, inlineStartDecl.value, blockEndDecl.value, inlineEndDecl.value ];
 
-							if (values[1] === values[3]) {
-								values.pop();
-
-								if (values[2] === values[1]) {
+								if (values[1] === values[3]) {
 									values.pop();
 
-									if (values[1] === values[0]) {
+									if (values[2] === values[1]) {
 										values.pop();
+
+										if (values[1] === values[0]) {
+											values.pop();
+										}
 									}
 								}
-							}
 
-							firstInlineDecl.cloneBefore({
-								prop,
-								value: values.length <= 2 ? values.join(' ') : `logical ${values.join(' ')}`
+								firstInlineDecl.cloneBefore({
+									prop,
+									value: values.length <= 2 ? values.join(' ') : `logical ${values.join(' ')}`
+								});
+
+								blockStartDecl.remove();
+								inlineStartDecl.remove();
+								blockEndDecl.remove();
+								inlineEndDecl.remove();
 							});
-
-							blockStartDecl.remove();
-							inlineStartDecl.remove();
-							blockEndDecl.remove();
-							inlineEndDecl.remove();
-						} else if (!isDeclReported(blockStartDecl) && !isDeclReported(inlineStartDecl) && !isDeclReported(blockEndDecl) && !isDeclReported(inlineEndDecl)) {
-							reportUnexpectedProperty(firstInlineDecl, prop);
 
 							reportedDecls.set(blockStartDecl);
 							reportedDecls.set(inlineStartDecl);
@@ -244,18 +245,18 @@ function ruleFunc(method, opts, context) {
 							? blockStartDecl
 						: inlineStartDecl;
 
-						if (isAutofix) {
-							firstInlineDecl.cloneBefore({
-								prop,
-								value: blockStartDecl.value === inlineStartDecl.value
-									? blockStartDecl.value
-								: [ blockStartDecl.value, inlineStartDecl.value ].join(' ')
-							});
+						if (!isDeclReported(blockStartDecl) && !isDeclReported(inlineStartDecl)) {
+							reportUnexpectedProperty(firstInlineDecl, prop, () => {
+								firstInlineDecl.cloneBefore({
+									prop,
+									value: blockStartDecl.value === inlineStartDecl.value
+										? blockStartDecl.value
+									: [ blockStartDecl.value, inlineStartDecl.value ].join(' ')
+								});
 
-							blockStartDecl.remove();
-							inlineStartDecl.remove();
-						} else if (!isDeclReported(blockStartDecl) && !isDeclReported(inlineStartDecl)) {
-							reportUnexpectedProperty(firstInlineDecl, prop);
+								blockStartDecl.remove();
+								inlineStartDecl.remove();
+							});
 
 							reportedDecls.set(blockStartDecl);
 							reportedDecls.set(inlineStartDecl);
@@ -270,10 +271,10 @@ function ruleFunc(method, opts, context) {
 							return;
 						}
 
-						if (isAutofix) {
-							physicalDecl.prop = prop;
-						} else if (!isDeclReported(physicalDecl)) {
-							reportUnexpectedProperty(physicalDecl, prop);
+						if (!isDeclReported(physicalDecl)) {
+							reportUnexpectedProperty(physicalDecl, prop, () => {
+								physicalDecl.prop = prop;
+							});
 
 							reportedDecls.set(physicalDecl);
 						}
@@ -295,25 +296,26 @@ function ruleFunc(method, opts, context) {
 					if (valuekey in props) {
 						const value = props[valuekey];
 
-						if (isAutofix) {
+						reportUnexpectedValue(node, value, () => {
 							node.value = value;
-						} else {
-							reportUnexpectedValue(node, value);
+						});
 
-							reportedDecls.set(node);
-						}
+						reportedDecls.set(node);
 					}
 				});
 			});
 		}
 	};
 }ruleFunc.ruleName = ruleName;
+ruleFunc.meta = {
+	fixable: true,
+	url: 'https://github.com/csstools/stylelint-use-logical',
+};
 
 var index = stylelint.createPlugin(ruleName, ruleFunc);
 
 const isMethodIndifferent = method => method === 'ignore' || method === false || method === null;
 const isMethodAlways = method => method === 'always' || method === true;
-const isContextAutofixing = context => Boolean(Object(context).fix);
 const isNodeMatchingDecl = (decl, regexp) => decl.type === 'decl' && regexp.test(decl.prop);
 
 const isDeclAnException = (decl, propExceptions) => {
