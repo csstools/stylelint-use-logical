@@ -1,5 +1,13 @@
 # Changes to Property Use Logical
 
+### 3.0.0
+
+- Updated: peer `stylelint` to `> 18` (breaking)
+- Updated: Node.js to `^22.22.2 || ^24.15.0 || >=26.0.0` (breaking)
+- Updated: use `report` fix callbacks instead of `context.fix`
+- Updated: tests to use `stylelint-test-rule-node`
+- Updated: dependencies
+
 ### 2.1.3 (February 4, 2026)
 
 - Updated: peer `stylelint` to `>= 11 < 18` (patch)
