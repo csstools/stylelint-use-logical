@@ -143,6 +143,49 @@ testRule({
 			message: propMessage('left', 'inset-inline'),
 		},
 		{
+			code: 'body { left: 0; right: 0 !important }',
+			fixed: 'body { inset-inline-start: 0; inset-inline-end: 0 !important }',
+			description: 'importance is kept when only one of the two declarations has it',
+			warnings: [
+				{ message: propMessage('left', 'inset-inline-start') },
+				{ message: propMessage('right', 'inset-inline-end') },
+			],
+		},
+		{
+			code: 'body { left: 0 !important; right: 0 }',
+			fixed: 'body { inset-inline-start: 0 !important; inset-inline-end: 0 }',
+			description: 'a declaration is not made important by its neighbour',
+			warnings: [
+				{ message: propMessage('left', 'inset-inline-start') },
+				{ message: propMessage('right', 'inset-inline-end') },
+			],
+		},
+		{
+			code: 'body { left: 0 !important; right: 0 !important }',
+			fixed: 'body { inset-inline: 0 !important }',
+			description: 'the shorthand keeps importance when both declarations have it',
+			message: propMessage('left', 'inset-inline'),
+		},
+		{
+			code: 'body { margin-left: 0; margin-right: 0 !important }',
+			fixed: 'body { margin-inline-start: 0; margin-inline-end: 0 !important }',
+			description: 'margin keeps importance as well',
+			warnings: [
+				{ message: propMessage('margin-left', 'margin-inline-start') },
+				{ message: propMessage('margin-right', 'margin-inline-end') },
+			],
+		},
+		{
+			code: 'body { top: 0; right: 0; bottom: 0; left: 0 !important }',
+			fixed: 'body { inset-block: 0; inset-inline-end: 0; inset-inline-start: 0 !important }',
+			description: 'four properties with different importance are not merged into inset',
+			warnings: [
+				{ message: propMessage('top', 'inset-block') },
+				{ message: propMessage('left', 'inset-inline-start') },
+				{ message: propMessage('right', 'inset-inline-end') },
+			],
+		},
+		{
 			code: 'body { top: 0; right: 0; bottom: 0; left: 0 }',
 			fixed: 'body { inset: 0 }',
 			message: propMessage('top', 'inset'),

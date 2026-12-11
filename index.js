@@ -51,6 +51,14 @@ function ruleFunc(method, opts) {
 							return;
 						}
 
+						const importances = [ blockStartDecl, inlineStartDecl, blockEndDecl, inlineEndDecl ].map(decl => Boolean(decl.important));
+
+						// a shorthand cannot hold declarations with different importance,
+						// so let each property be converted on its own
+						if (new Set(importances).size > 1) {
+							return;
+						}
+
 						const firstInlineDecl = blockStartDecl;
 
 						if (!isDeclReported(blockStartDecl) && !isDeclReported(inlineStartDecl) && !isDeclReported(blockEndDecl) && !isDeclReported(inlineEndDecl)) {
@@ -95,6 +103,10 @@ function ruleFunc(method, opts) {
 							isDeclAnException(blockStartDecl, propExceptions) ||
 							isDeclAnException(inlineStartDecl, propExceptions)
 						) {
+							return;
+						}
+
+						if (Boolean(blockStartDecl.important) !== Boolean(inlineStartDecl.important)) {
 							return;
 						}
 
